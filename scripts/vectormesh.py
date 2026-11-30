@@ -589,3 +589,90 @@ def raster_from_tin(tin, transform, shape, zone, z_outside):
     m = (lab > 0) & zone
     out[m] = zmean[lab[m] - 1]
     return out
+
+
+def tin_raster(tin, transform, shape, fill=None, chunk=400_000):
+    """Heights of the TIN at every cell centre, by linear interpolation inside the
+    triangle the cell falls in (exact planes: flat floors stay flat, walls stay
+    sharp at the cell size). Cells outside the TIN get `fill` (array or NaN)."""
+    from rasterio import features
+    from shapely.geometry import Polygon
+
+    V, T = tin["verts"], tin["tris"]
+    lab = np.zeros(shape, "int32")
+    for k0 in range(0, len(T), chunk):          # rasterize triangle ids in chunks (memory)
+        part = features.rasterize(((Polygon(V[T[k], :2]), k + 1) for k in range(k0, min(k0 + chunk, len(T)))),
+                                  out_shape=shape, transform=transform, dtype="int32")
+        m = part > 0
+        lab[m] = part[m]
+    out = np.full(shape, np.nan) if fill is None else np.asarray(fill, dtype="float64").copy()
+    rr, cc = np.nonzero(lab > 0)
+    x, y = transform * (cc + 0.5, rr + 0.5)
+    t = T[lab[rr, cc] - 1]
+    p0, p1, p2 = V[t[:, 0]], V[t[:, 1]], V[t[:, 2]]
+    d = (p1[:, 1] - p2[:, 1]) * (p0[:, 0] - p2[:, 0]) + (p2[:, 0] - p1[:, 0]) * (p0[:, 1] - p2[:, 1])
+    d = np.where(np.abs(d) < 1e-12, 1e-12, d)
+    a = ((p1[:, 1] - p2[:, 1]) * (x - p2[:, 0]) + (p2[:, 0] - p1[:, 0]) * (y - p2[:, 1])) / d
+    b = ((p2[:, 1] - p0[:, 1]) * (x - p2[:, 0]) + (p0[:, 0] - p2[:, 0]) * (y - p2[:, 1])) / d
+    a, b = np.clip(a, 0, 1), np.clip(b, 0, 1)
+    c = np.clip(1 - a - b, 0, 1)
+    s = a + b + c
+    out[rr, cc] = (a * p0[:, 2] + b * p1[:, 2] + c * p2[:, 2]) / s
+    return out
+
+
+def tin_contours(tin, interval=1.0, base=0.0, simplify_m=0.0, min_len_m=0.0, log=None):
+    """Contour lines sliced straight from the TIN (vector, no raster): every
+    triangle crossed by a level contributes one segment between the crossing
+    points on its edges; segments are joined into polylines.
+    Returns {level: [LineString, ...]} in the TIN's coordinates."""
+    import shapely
+    from shapely.geometry import LineString
+
+    V, T = tin["verts"], np.asarray(tin["tris"])
+    # unique edges, so neighbouring triangles share identical crossing points
+    E = np.sort(np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), axis=1)
+    Eu, inv = np.unique(E, axis=0, return_inverse=True)
+    inv = inv.reshape(-1)
+    te = np.stack([inv[:len(T)], inv[len(T):2 * len(T)], inv[2 * len(T):]], 1)     # 3 edge ids per triangle
+    za, zb = V[Eu[:, 0], 2], V[Eu[:, 1], 2]
+    zmin_t = V[T, 2].min(1)
+    zmax_t = V[T, 2].max(1)
+    order = np.argsort(zmin_t, kind="stable")
+    zmin_s, zmax_s = zmin_t[order], zmax_t[order]
+    lo = np.ceil((V[:, 2].min() - base) / interval) * interval + base
+    hi = np.floor((V[:, 2].max() - base) / interval) * interval + base
+    out = {}
+    for L in np.arange(lo, hi + interval / 2, interval):
+        n_ = np.searchsorted(zmin_s, L, side="right")
+        tri = order[:n_][zmax_s[:n_] > L]
+        if not len(tri):
+            continue
+        ee = te[tri]                                         # (n, 3)
+        ea, eb = za[ee], zb[ee]
+        crosses = (np.minimum(ea, eb) <= L) & (np.maximum(ea, eb) > L)
+        keep = crosses.sum(1) == 2                           # vertex exactly at L: handled by <= / >
+        ee, ea, eb, crosses = ee[keep], ea[keep], eb[keep], crosses[keep]
+        if not len(ee):
+            continue
+        idx = np.argsort(~crosses, axis=1, kind="stable")[:, :2]    # the two crossed edges
+        e2 = np.take_along_axis(ee, idx, 1)
+        a2 = np.take_along_axis(ea, idx, 1)
+        b2 = np.take_along_axis(eb, idx, 1)
+        t = (L - a2) / np.where(b2 == a2, 1e-12, b2 - a2)
+        P0, P1 = V[Eu[e2, 0], :2], V[Eu[e2, 1], :2]
+        pts = P0 + (P1 - P0) * t[..., None]                  # (n, 2 points, xy)
+        merged = shapely.line_merge(shapely.multilinestrings(shapely.linestrings(pts)))
+        geoms = list(merged.geoms) if hasattr(merged, "geoms") else [merged]
+        lines = []
+        for g in geoms:
+            if simplify_m > 0:
+                g = g.simplify(simplify_m)
+            if isinstance(g, LineString) and g.length >= min_len_m:
+                lines.append(g)
+        if lines:
+            out[round(float(L), 3)] = lines
+    if log:
+        log.info("Contours from the vector model every %g m: %d levels, %d lines", interval, len(out),
+                 sum(len(v) for v in out.values()))
+    return out

@@ -11,6 +11,7 @@ to open a terminal or edit a code file: everything happens in a simple app in yo
 | **Quarry with calculated benches** (`quarry_terraced.blend`) | The same terrain, with the quarry's steps (benches) **calculated from the satellite photo**. | Blender |
 | **Rhino files** (`.obj`, `.fbx`) | Both terrains as meshes, in metres, Z up. | Rhino |
 | **Gaea package** | A square heightmap plus a short guide to set the right size and height in Gaea. | Gaea |
+| **QGIS project** (`quarry_site.qgz`) | A map of the site: hillshade and 1 m contours of your terraced model, the quarry outline of each photo date, OpenStreetMap, the hi-res satellite photo, and an A1 print layout with grid, coordinates, north arrow and scale bar. | QGIS |
 | **Reports** | What was done, the checks, and the known limits. | Reading |
 
 **Measured vs calculated.** The measured terrain is the source of truth for scale and position.
@@ -242,6 +243,31 @@ reports the area per date. It also draws a map of where the quarry grew, and wri
 
 The dates are when each photo appeared in Esri's map; the photo itself was taken somewhat
 earlier. Photos differ in season and colour, so compare outlines by eye as well as by numbers.
+
+## QGIS map (step 10)
+
+Step 10 writes `exchange/qgis/vNNN/quarry_site.qgz` with a `data` folder next to it. Open the
+`.qgz` in QGIS 3.34 or newer (double-click it, or use **QGIS project** under Results in the app).
+Keep the `data` folder next to the project: the paths are relative, so you can move or zip
+the whole folder.
+
+- **Relief from your model.** The hillshade and the contours (every 1 m, a thicker index line
+  every 5 m, labelled every 10 m) come from the terraced model of step 7. The contours are cut
+  straight from the model's triangles, so they run exactly along the walls. The same layers
+  from the measured DEM are included but switched off.
+- **Quarry outline by photo date** from step 9, one colour per date (purple = oldest, red =
+  newest). "Quarry growth (first seen)" is off by default: it fills the area that first appears
+  on each date.
+- **OpenStreetMap**: roads, buildings, streams, water and land use. OSM is thin in this area.
+  The online OSM and Esri World Imagery layers are included but switched off; they need internet.
+- **Satellite**: the sharp zoom-18 photo of the quarry (about 0.5 m) on top of the whole-site photo.
+- **Print layout "Site plan A1"** (Project → Layouts): A1 landscape, a UTM grid with the
+  coordinates on all four edges, 100 m ticks like a ruler, a north arrow, a scale bar, a legend
+  and notes. Export it with **Layout → Export as PDF**. To use another scale, change it in the
+  map item's properties.
+
+Everything is in the same coordinates as the Blender and Rhino files (UTM, metres). The model's
+local 0,0 is the origin written on the layout.
 
 ## If something goes wrong
 

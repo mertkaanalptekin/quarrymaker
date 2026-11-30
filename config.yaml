@@ -84,3 +84,11 @@ wayback:                # stage 09 - quarry expansion over time (Esri World Imag
   min_area_ha: 5            # smallest quarry body kept on each photo
   min_match: 0.45           # photos whose structure matches the newest one less than this are left out
   persistence: 0.6          # a spot counts as quarried when it is quarry on this share of later photos
+qgis:                   # stage 10 - QGIS project (exchange/qgis/vNNN/quarry_site.qgz)
+  enabled: true
+  contour_interval_m: 1     # contours sliced from the terraced model; index lines every index_every
+  index_every: 5
+  terraced_raster_m: 1      # elevation raster of the terraced model for the hillshade
+  osm: true                 # download OpenStreetMap roads, buildings, water, land use
+  layout_scale: auto        # A1 layout scale, e.g. 10000, or auto (the whole site fits)
+  title: Quarry site plan

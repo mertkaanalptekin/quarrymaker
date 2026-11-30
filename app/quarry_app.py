@@ -52,6 +52,10 @@ STAGE_INFO = {
                                 "(Esri Wayback, 2014 onwards) and shows how the quarry grew."),
     "08": ("Draw the plan linework", "Draws bench lines, quarry outline, roads, farmland and block yards "
                                      "as a DXF file for Rhino / CAD."),
+    "10": ("Make the QGIS project", "Makes a QGIS map of the site: hillshade and 1 m contours from your "
+                                    "terraced model, the quarry's growth by date, OpenStreetMap, the hi-res "
+                                    "satellite photo, and an A1 print layout with grid, coordinates, north "
+                                    "arrow and scale bar."),
 }
 
 HINTS = [
@@ -183,6 +187,7 @@ def results(paths):
         ("Plan linework (DXF for Rhino / CAD)", paths.rhino / "plan", "folder"),
         ("Quarry expansion over time", PROJECT / "terrain" / "20_expansion" / paths.run_id, "folder"),
         ("Gaea package", paths.gaea, "folder"),
+        ("QGIS project (opens in QGIS)", PROJECT / "exchange" / "qgis" / paths.run_id / "quarry_site.qgz", "file"),
         ("Report: terrain", base / "report.md", "file"),
         ("Report: benches", PROJECT / "terrain" / "10_terraces" / paths.run_id / "report_terraces.md", "file"),
         ("All check images", paths.checks, "folder"),

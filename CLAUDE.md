@@ -312,10 +312,22 @@ Uses Esri World Imagery Wayback. The config lives at `s3-us-west-2.amazonaws.com
 3. Run `quarry_area` on each.
 4. Output, in `terrain/20_expansion/vNNN/`: area per date (JSON and CSV), the first-appearance growth map, GeoJSON outlines, `exchange/rhino/vNNN/plan/quarry_expansion.dxf` (one layer per date), and check images `09_*`.
 
+### 10 — QGIS project (`10_qgis.py`, `qgis_project.py`, `gis_io.py`, `osm.py`)
+`exchange/qgis/vNNN/quarry_site.qgz` + `data/` (relative paths) + `README_qgis.md`; check image `10_qgis_preview.png`.
+- **The user asked for the model as the source of contours and hillshade.** `terraced_1m` contours are sliced straight from step 7's TIN (`vectormesh.tin_contours`, exact vector lines, 11 s for the real site); `dem_terraced.tif` is the TIN interpolated linearly at 1 m (`vectormesh.tin_raster`), with the cubic-resampled measured DEM beyond 40 m from the user's lines (the 2 m raster of step 7 gave stair-stepped contours and hatched shading; bilinear 30 m gave creases). Measured-DEM contours and hillshade are included, hidden.
+- Hillshade: QGIS hillshade renderer (multidirectional, multiply blend) with **provider-stage bilinear resampling**, else nearest-neighbour rows make stripes.
+- Expansion from step 9 (`outlines`, `first_seen`), one category per photo date (`_ramp`); plan: user bench lines, step 7 quarry area.
+- OSM: Overpass (overpass-api.de, overpass.kumi.systems), else the OSM API in 0.02° tiles (works from the cloud environment; Overpass is refused there); cached in `data/raw/osm/`. Sparse at the real site.
+- Photos as JPEG GeoTIFFs with overviews (zoom 18 quarry, zoom 17 site); online Esri / OSM XYZ layers hidden.
+- Layout "Site plan A1": UTM grid (zebra frame, coordinates on all sides, interval ~30 mm on paper) plus 100 m interior ticks, north arrow, scale bar, legend (filtered to the map), title, notes, sources. Scale `auto` = the smallest standard scale where the site fits.
+- No QGIS in the pipeline: `scripts/qgis/quarry_site_template.qgs` is made once in QGIS by `scripts/qgis/build_template.py` (run it on a stage-10 folder, save next to `data/`, then copy). `qgis_project.py` edits only XML: CRS (full WKT), map extent/scale, grid and scale-bar intervals, expansion categories, texts ({{TITLE}} …).
+- `gis_io.py`: marching-squares contours, minimal GeoPackage writer (with R-tree index), hillshade. No GDAL CLI needed.
+- Verified in QGIS 3.34 (installed in the cloud container with apt; use `/usr/bin/python3.12`): all 20 layers valid, layout exports.
+
 ---
 
 ## Orchestrator (`run_pipeline.py`)
-- `python run_pipeline.py` runs stages 0 to 9 in order.
+- `python run_pipeline.py` runs stages 0 to 10 in order.
 - `--from 03` and `--only 05` run part of the pipeline. `--auto` skips the pauses between stages.
 - Each stage is idempotent: it skips work when its outputs exist and the config hash hasn't changed.
 - Log everything to `logs/run_vNNN.log`.
@@ -347,6 +359,7 @@ The user is an architect, not a programmer, so every feature must be reachable f
   - The user reports that the sun is in the southeast.
 - **Site research:** `docs/KOCABAS_SITE_RESEARCH.md` collects the geology and quarrying facts (Turkish and international sources): travertine, not metamorphic marble; benches usually 6–8 m (3.5–9.4 m), saw-cut faces 80–90°, ~3.8 m cutting lifts at a Kaklık quarry, blocks ~2.0×1.6×1.5 m; mined beds 5–25 m between marl/clay bands; N60°W and E–W faults/joints. It suggests a 7 m default bench height (not yet changed; the user decides).
 - **Stage 09 (expansion over time) is built**, using Esri Wayback (the user chose this).
+- **Stage 10 (QGIS project) is built** (2026-11): the user installed a QGIS MCP server on their computer, but it is not reachable from cloud sessions without Remote Control; the project is built without it and checked in a container QGIS.
 - **Possible:**
   - bench heights from shadow widths (this needs the sun elevation);
   - an "exclude area" drawing tool in the app (the factories are inside the auto quarry area);
